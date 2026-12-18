@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JEE Prep</title>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fffafc;--card:#fff;--ink:#1b2140;--pink:#b8175c;--line:#f0c9da;--pen:#2442b8;--ok:#13795b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#171a2b;--card:#1f2340;--ink:#eef0fb;--pink:#ff7fb0;--line:#4a3350;--pen:#8ea6ff;--ok:#4fd1a5;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:680px;padding:14px;background:var(--bg);color:var(--ink);font:16px/1.5 'Anek Latin',system-ui,sans-serif}
+h1{margin:0;font-weight:800;color:var(--pink)}h2{font-size:1.1rem;margin:20px 0 8px}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%}
+button{cursor:pointer;font-weight:600}
+.main{background:var(--pen);color:#fff;border-color:var(--pen)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+.wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.big{font-size:2rem;font-weight:800;line-height:1.1;color:var(--pink)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+nav{display:flex;gap:6px;margin:12px 0;overflow-x:auto;position:sticky;top:0;background:var(--bg);padding:4px 0;z-index:2}
+nav button{white-space:nowrap}nav button[aria-pressed=true]{background:var(--pink);color:#fff;border-color:var(--pink)}
+.omr{width:34px;height:34px;border-radius:50%;padding:0;border:2px solid var(--pink);color:var(--pink);flex:none;background:transparent}
+.omr.on{background:var(--pen);border-color:var(--pen);color:#fff}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}.bar i{display:block;height:100%}
+.col{display:flex;align-items:flex-end;gap:6px;height:80px}.col div{flex:1;background:var(--pen);border-radius:4px 4px 0 0;min-height:2px}
+.fix{opacity:.5;text-decoration:line-through}.star{border:0;background:none;font-size:1.3rem;padding:0 4px;color:var(--pink)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>JEE Prep</h1>
+<form id="auth">
+  <p>Login karo, ya pehli baar ho to naya account banao.</p>
+  <div class="wrap">
+    <input id="uname" placeholder="Naam (naye account ke liye)" maxlength="40">
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="pass" type="password" placeholder="Password (6+)" minlength="6" required>
+    <button class="main" value="in">Login</button><button value="up">Account banao</button>
+  </div>
+</form>
+<p id="msg" role="status"></p>
+<main id="app" hidden>
+  <nav>
+    <button data-a="tab" data-v="aaj">Aaj</button><button data-a="tab" data-v="ch">Chapters</button>
+    <button data-a="tab" data-v="mock">Mocks</button><button data-a="tab" data-v="err">Galtiyan</button>
+    <button data-a="tab" data-v="fr">Dost</button><button data-a="out">Logout</button>
+  </nav>
+  <section id="view"></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://qvgvrfbbjxlbwutrpebn.supabase.co','sb_publishable_anr2x2gwYylnyKM56QM8BQ_TSNWk0Ec');
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const day = (n=0) => { const d = new Date(); d.setDate(d.getDate()+n); return d.toLocaleDateString('en-CA'); };
+const say = t => $('msg').textContent = t || '';
+const SUBJ = ['Physics','Chemistry','Maths'];
+const CH = {
+ Physics:'Units and Measurements,Kinematics,Laws of Motion,Work Energy Power,Rotational Motion,Gravitation,Properties of Solids and Fluids,Thermodynamics,Kinetic Theory,Oscillations,Waves,Electrostatics,Current Electricity,Magnetism,EMI and AC,EM Waves,Optics,Modern Physics,Semiconductors'.split(','),
+ Chemistry:'Mole Concept,Atomic Structure,Chemical Bonding,Thermodynamics,Equilibrium,Redox and Electrochemistry,Kinetics,Solutions,Periodicity,p-Block,d and f Block,Coordination Compounds,GOC,Hydrocarbons,Haloalkanes,Alcohols Phenols Ethers,Aldehydes Ketones Acids,Amines,Biomolecules'.split(','),
+ Maths:'Sets Relations Functions,Complex Numbers,Quadratic Equations,Matrices and Determinants,Permutation and Combination,Binomial Theorem,Sequence and Series,Limits Continuity Differentiability,Application of Derivatives,Integrals,Differential Equations,Straight Lines,Circles,Conic Sections,3D Geometry,Vectors,Statistics,Probability,Trigonometry'.split(',')
+};
+const GAP = [3,7,21], REASON = ['Concept','Formula','Silly','Time'];
+let U, P = {}, prog = {}, logs = [], mocks = [], errs = [], tab = 'aaj', sub = 'Physics', weakOnly = false, onlyOpen = true;
+const T = () => JSON.parse(localStorage.getItem('timer') || 'null');
+const fmt = ms => { const s = Math.floor(ms/1000); return [s/3600|0, (s/60|0)%60, s%60].map(x => String(x).padStart(2,'0')).join(':'); };
+const sum = a => a.reduce((x,y) => x+y, 0);
+const fail = (...r) => { const e = r.find(x => x.error); if (e) say(e.error.message); return !!e; };
+
+$('auth').onsubmit = async e => {
+  e.preventDefault(); say('Ruko...');
+  const cred = {email:$('email').value, password:$('pass').value};
+  let r;
+  if (e.submitter && e.submitter.value === 'up') {
+    const name = $('uname').value.trim();
+    if (!name) return say('Naya account banane ke liye naam likho.');
+    r = await db.auth.signUp({...cred, options:{data:{name}}});
+  } else r = await db.auth.signInWithPassword(cred);
+  if (r.error) return say(r.error.message);
+  if (!r.data.session) return say('Email confirm karo, phir login karo.');
+  start(r.data.session);
+};
+
+async function start(session){
+  U = session.user;
+  const name = (U.user_metadata.name || 'Student').slice(0,40);
+  const up = await db.from('profiles').upsert({id:U.id,name},{onConflict:'id',ignoreDuplicates:true});
+  await load(up); $('auth').hidden = true; $('app').hidden = false; show();
+}
+async function load(...pre){
+  const [a,b,c,d,e] = await Promise.all([
+    db.from('profiles').select('*').eq('id',U.id).maybeSingle(), db.from('progress').select('*'),
+    db.from('study_log').select('*').eq('user_id',U.id).gte('day',day(-60)),
+    db.from('mocks').select('*').eq('user_id',U.id).order('test_date'),
+    db.from('mistakes').select('*').order('created_at',{ascending:false})]);
+  if (fail(...pre,a,b,c,d,e)) return;
+  P = a.data || {}; prog = {}; b.data.forEach(x => prog[x.chapter] = x);
+  logs = c.data; mocks = d.data; errs = e.data; say();
+}
+const key = (s,c) => s + ': ' + c;
+const mins = d => sum(logs.filter(l => l.day === d).map(l => l.minutes));
+
+function show(){
+  document.querySelectorAll('nav [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === tab));
+  ({aaj, ch:chapters, mock:mockTab, err:errTab, fr:friends})[tab]();
+}
+
+function aaj(){
+  const today = day(), days = new Set(logs.map(l => l.day));
+  let st = 0, i = days.has(today) ? 0 : 1; while (days.has(day(-i))) { st++; i++; }
+  const wk = [6,5,4,3,2,1,0].map(n => mins(day(-n))), mx = Math.max(60, ...wk);
+  const left = P.exam_date ? Math.ceil((new Date(P.exam_date) - new Date(today)) / 864e5) : null;
+  const due = Object.values(prog).filter(x => x.next_rev && x.next_rev <= today);
+  const t = T();
+  $('view').innerHTML = `
+  <div class="card grid"><div><div class="big">${left === null ? '-' : Math.max(left,0)}</div>din baaki</div>
+   <div><div class="big">${(mins(today)/60).toFixed(1)}</div>ghante aaj</div><div><div class="big">${st}</div>din streak</div></div>
+  <form class="wrap" data-f="exam"><label>Exam date <input type="date" id="ed" value="${P.exam_date || ''}" required></label><button>Save</button></form>
+  <h2>Study timer</h2><div class="card wrap">
+   <select id="ts">${SUBJ.map(s => `<option ${t && t.s === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+   ${t ? `<b id="tm" class="big">${fmt(Date.now()-t.at)}</b><button class="main" data-a="stop">Stop aur save</button>` : '<button class="main" data-a="start">Start</button>'}
+  </div>
+  <form class="wrap" data-f="manual"><select id="ms">${SUBJ.map(s => `<option>${s}</option>`).join('')}</select>
+   <input id="mm" type="number" min="1" max="720" placeholder="Minute" required style="width:100px"><button>Manual add</button></form>
+  <h2>Pichhle 7 din</h2><div class="card"><div class="col">${wk.map(m => `<div style="height:${m/mx*100}%" title="${m} min"></div>`).join('')}</div>
+   <div class="wrap" style="justify-content:space-between;font-size:.8rem;margin-top:4px">${[6,5,4,3,2,1,0].map(n => `<span>${day(-n).slice(8)}</span>`).join('')}</div></div>
+  ${due.length ? '<h2>Aaj revise karo</h2>' + due.map(x => `<div class="row"><span>${esc(x.chapter)}</span><button data-a="bub" data-k="${esc(x.chapter)}" data-s="${x.status}">Ho gaya</button></div>`).join('') : ''}
+  <h2>Syllabus</h2>${SUBJ.map(s => { const n = CH[s].length, d3 = CH[s].filter(c => prog[key(s,c)]?.status === 3).length, d12 = CH[s].filter(c => [1,2].includes(prog[key(s,c)]?.status)).length;
+   return `<div style="margin:8px 0">${s}: ${d3}/${n} pakke<div class="bar"><i style="width:${d3/n*100}%;background:var(--ok)"></i><i style="width:${d12/n*100}%;background:var(--pen)"></i></div></div>`; }).join('')}`;
+}
+
+function chapters(){
+  const list = CH[sub].filter(c => !weakOnly || prog[key(sub,c)]?.weak);
+  $('view').innerHTML = `<div class="wrap">${SUBJ.map(s => `<button class="${s===sub?'main':''}" data-a="sub" data-v="${s}">${s}</button>`).join('')}
+   <label><input type="checkbox" data-a="weakf" ${weakOnly?'checked':''}> Sirf weak</label></div>
+   <p>1 = padha, 2 = questions lagaye, 3 = revise kiya. ★ = weak chapter</p>` +
+   list.map(c => { const k = key(sub,c), p = prog[k] || {status:0}, s = p.status;
+    return `<div class="row"><span><button class="star" aria-label="weak" data-a="weak" data-k="${esc(k)}">${p.weak?'★':'☆'}</button>${esc(c)}</span><span class="wrap" style="flex-wrap:nowrap">` +
+     [1,2,3].map(n => `<button class="omr ${s>=n?'on':''}" aria-pressed="${s>=n}" data-a="bub" data-k="${esc(k)}" data-s="${s===n?n-1:n}">${n}</button>`).join('') + '</span></div>'; }).join('') || '<p>Koi weak chapter nahi.</p>';
+}
+async function setProg(k, patch){
+  const old = prog[k] || {status:0, weak:false}, row = {...old, ...patch, user_id:U.id, chapter:k};
+  if ('status' in patch) row.next_rev = row.status ? day(GAP[row.status-1]) : null;
+  const r = await db.from('progress').upsert(row); if (fail(r)) return;
+  prog[k] = row; say(); show();
+}
+
+function mockTab(){
+  const main = mocks.filter(m => m.exam === 'Main'), tot = m => m.p + m.c + m.m;
+  const pts = main.slice(-10).map((m,i,a) => `${a.length > 1 ? i/(a.length-1)*290+5 : 150},${95 - Math.max(tot(m),0)/300*90}`).join(' ');
+  const avg = k => main.length ? sum(main.map(m => m[k]))/main.length : null;
+  const weak = main.length ? SUBJ.map((s,i) => [s, avg('pcm'[i])]).sort((a,b) => a[1]-b[1])[0] : null;
+  $('view').innerHTML = `<h2>Mock ke marks</h2>
+   <form class="wrap" data-f="mock"><select id="mx"><option>Main</option><option>Advanced</option></select><input type="date" id="d" value="${day()}" required>
+   ${['p','c','m'].map(k => `<input id="${k}" type="number" min="-30" max="100" placeholder="${{p:'Physics',c:'Chemistry',m:'Maths'}[k]}" required style="width:95px">`).join('')}<button class="main">Save</button></form>
+   ${main.length > 1 ? `<div class="card"><svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Main mock total graph"><polyline points="${pts}" fill="none" stroke="var(--pen)" stroke-width="2"/></svg>Main total /300, aakhri ${Math.min(main.length,10)} mock</div>` : ''}
+   ${weak ? `<div class="card">Sabse kamzor subject: <b>${weak[0]}</b> (average ${weak[1].toFixed(0)}/100)</div>` : ''}` +
+   ([...mocks].reverse().map(x => `<div class="row"><span>${x.test_date} ${x.exam}<br>P ${x.p}, C ${x.c}, M ${x.m}</span><b>${tot(x)}${x.exam==='Main'?'/300':''}</b><button data-a="delmock" data-id="${x.id}">Hatao</button></div>`).join('') || '<p>Pehla mock add karo.</p>');
+}
+
+function errTab(){
+  const shown = errs.filter(e => !onlyOpen || !e.fixed);
+  const cnt = r => errs.filter(e => e.reason === r && !e.fixed).length;
+  $('view').innerHTML = `<h2>Galtiyan ki copy</h2>
+   <form class="wrap" data-f="err"><select id="ec">${SUBJ.map(s => `<optgroup label="${s}">${CH[s].map(c => `<option>${s}: ${c}</option>`).join('')}</optgroup>`).join('')}</select>
+   <select id="er">${REASON.map(r => `<option>${r}</option>`).join('')}</select><input id="en" placeholder="Kya galti hui, sahi kya tha" maxlength="300" required style="flex:1;min-width:180px"><button class="main">Save</button></form>
+   <p>Baaki galtiyan: ${REASON.map(r => `${r} ${cnt(r)}`).join(' | ')}</p>
+   <label><input type="checkbox" data-a="openf" ${onlyOpen?'checked':''}> Sirf baaki</label>` +
+   (shown.map(e => `<div class="row"><span class="${e.fixed?'fix':''}"><b>${esc(e.subject)}: ${esc(e.chapter)}</b> (${esc(e.reason)})<br>${esc(e.note)}</span><span class="wrap"><button data-a="fixed" data-id="${e.id}" data-v="${!e.fixed}">${e.fixed?'Wapas':'Sudhar gaya'}</button><button data-a="delerr" data-id="${e.id}" aria-label="delete">✕</button></span></div>`).join('') || '<p>Abhi kuch nahi.</p>');
+}
+
+async function friends(){
+  const [a,b,c] = await Promise.all([db.from('profiles').select('*'), db.from('mocks').select('*').eq('exam','Main'), db.from('study_log').select('*').gte('day',day(-6))]);
+  if (fail(a,b,c) || tab !== 'fr') return;
+  const rows = a.data.filter(x => x.share_scores).map(x => {
+    const t = b.data.filter(m => m.user_id === x.id).map(m => m.p+m.c+m.m);
+    return {name:x.name, n:t.length, avg:t.length ? Math.round(sum(t)/t.length) : 0, hr:sum(c.data.filter(l => l.user_id === x.id).map(l => l.minutes))/60};
+  });
+  const list = (arr, f) => arr.map((x,i) => `<div class="row"><span>${i+1}. ${esc(x.name)}</span><b>${f(x)}</b></div>`).join('') || '<p>Abhi koi data nahi.</p>';
+  $('view').innerHTML = `<label><input type="checkbox" data-a="share" ${P.share_scores?'checked':''}> Mera naam, marks aur study time sabko dikhao</label>
+   <h2>Is hafte ki padhai</h2>${list(rows.filter(x => x.hr).sort((x,y) => y.hr-x.hr), x => x.hr.toFixed(1) + ' ghante')}
+   <h2>JEE Main mock average</h2>${list(rows.filter(x => x.n).sort((x,y) => y.avg-x.avg), x => x.avg + '/300 (' + x.n + ')')}`;
+}
+
+document.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target.dataset.f; if (!f) return; let r;
+  if (f === 'exam') { r = await db.from('profiles').update({exam_date:$('ed').value}).eq('id',U.id); }
+  else if (f === 'manual') { r = await db.from('study_log').insert({subject:$('ms').value, minutes:+$('mm').value}); }
+  else if (f === 'mock') { r = await db.from('mocks').insert({exam:$('mx').value, test_date:$('d').value, p:+$('p').value, c:+$('c').value, m:+$('m').value}); }
+  else if (f === 'err') { const [s,...c] = $('ec').value.split(': '); r = await db.from('mistakes').insert({subject:s, chapter:c.join(': '), reason:$('er').value, note:$('en').value.trim()}); }
+  if (r && !fail(r)) { await load(); show(); }
+});
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, d = b.dataset; let r;
+  if (a === 'out') { await db.auth.signOut(); location.reload(); }
+  else if (a === 'tab') { tab = d.v; say(); show(); }
+  else if (a === 'sub') { sub = d.v; show(); }
+  else if (a === 'weakf') { weakOnly = b.checked; show(); }
+  else if (a === 'openf') { onlyOpen = b.checked; show(); }
+  else if (a === 'bub') setProg(d.k, {status:+d.s});
+  else if (a === 'weak') setProg(d.k, {weak:!(prog[d.k]?.weak)});
+  else if (a === 'start') { localStorage.setItem('timer', JSON.stringify({s:$('ts').value, at:Date.now()})); show(); }
+  else if (a === 'stop') {
+    const t = T(), m = Math.round((Date.now()-t.at)/60000); localStorage.removeItem('timer');
+    if (m < 1) { say('1 minute se kam tha, save nahi hua.'); return show(); }
+    r = await db.from('study_log').insert({subject:t.s, minutes:Math.min(m,720)});
+  }
+  else if (a === 'delmock') r = await db.from('mocks').delete().eq('id', d.id);
+  else if (a === 'delerr') r = await db.from('mistakes').delete().eq('id', d.id);
+  else if (a === 'fixed') r = await db.from('mistakes').update({fixed:d.v === 'true'}).eq('id', d.id);
+  else if (a === 'share') { r = await db.from('profiles').update({share_scores:b.checked}).eq('id', U.id); }
+  if (r && !fail(r)) { await load(); show(); }
+});
+setInterval(() => { const t = T(), el = $('tm'); if (t && el) el.textContent = fmt(Date.now()-t.at); }, 1000);
+db.auth.getSession().then(({data}) => data.session && start(data.session));
+</script>
+</body>
+</html>
